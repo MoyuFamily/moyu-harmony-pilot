@@ -6,7 +6,7 @@ from moyu_harmony_pilot.ui.compact import (
     detect_sensitive_signals,
     diff_snapshots,
 )
-from moyu_harmony_pilot.ui.driver import UiDriver
+from moyu_harmony_pilot.ui.driver import UiDriver, validate_input_text
 from moyu_harmony_pilot.ui.errors import (
     UiConcurrentCallError,
     UiElementNotFoundError,
@@ -68,4 +68,5 @@ __all__ = [
     "parse_layout_json",
     "redact_layout_dict",
     "redact_layout_json",
+    "validate_input_text",
 ]

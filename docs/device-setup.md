@@ -106,6 +106,28 @@ uv pip install --python .venv/bin/python -e ".[dev]"
    - 首次执行 `hdc list targets` 时，手机会弹出 **「是否允许 USB 调试？」** 授权对话框，勾选 **「始终允许此电脑调试」** 并点击 **允许**。
    - *(备选)* 如需临时无线联调，可在同 Wi-Fi 下开启开发者选项中的「无线调试」，用 `hdc tconn <IP>:<PORT>` 连接；但无线端口在重启或切换网络后会变化，**7×24h 长期挂机强烈首选 USB 有线直连**。
 
+#### 本地 Python 无线连接辅助
+
+在设备上手动启用无线调试并完成授权后，可以用 `WirelessHdcManager` 显式管理指定端点。先将示例地址替换为设备当前显示的地址和端口；真实地址与设备映射应保存在私有配置中，不要提交到仓库。
+
+```python
+from moyu_harmony_pilot.hdc import HdcClient, WirelessHdcManager
+
+endpoint = "192.0.2.10:5555"  # 文档专用示例，替换为实际 IPv4:端口
+wireless = WirelessHdcManager(HdcClient(), allowed_endpoints=[endpoint])
+
+status = wireless.status(endpoint)  # 只读：查询目标列表，并对在线设备读取 API 版本
+if not status.responsive:
+    status = wireless.ensure_connected(endpoint)  # 显式按需连接，最多尝试一次
+print(status.state, status.responsive, status.api_version)
+```
+
+- 白名单必须逐项给出 IPv4 字面量和端口；不接受域名、通配符、端口范围或未列出的端点。每次调用均校验，拒绝时不会调用 `hdc`。设备端口变化后需由操作者更新白名单。
+- `status()` 不改变连接状态；在线仅表示目标列表报告已连接，`responsive` 还要求设备成功返回 API 版本。未授权或状态不明时不会自动连接。`connect()` 显式发起一次连接并验证健康；`ensure_connected()` 先检查，仅在目标缺失或离线时尝试一次。
+- 超时使用单次调用的总预算。连接超时会返回不可直接重试的错误，先用 `status(endpoint)` 重新检查，不要假定连接失败；目标列表为空白或格式不明时也会拒绝自动连接。无线恢复不会自动重放输入、应用启动或其他设备命令。对于提交后不确定的动作，继续按账本的只读对账与人工处理流程执行。
+- 端点白名单只限制连接地址，并不证明 IP 地址背后的设备身份；应在可信网络中使用，并在设备地址变化或被重新分配时重新核实。
+- 辅助仅供本地 Python 调用，不会开启设备无线调试，也不会自动扫描网络或向 Bridge/MCP 暴露连接管理。官方命令和无线调试要求见 [OpenHarmony hdc 文档](https://gitee.com/openharmony/docs/blob/master/en/application-dev/dfx/hdc.md)。
+
 ### 3.2 强烈建议项（长期挂机稳定性与硬件安全）
 
 4. **开启电池充电上限保护（防长期插电鼓包）**

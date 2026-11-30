@@ -35,6 +35,22 @@ harmony-pilot apps install --device harmony-01 --url https://packages.example.or
 
 外部插件从 `0.2.1.dev0` 起可通过 `ctx.call("app.install", params, idempotency_key=...)` 或 `app.uninstall` 组合部署流程，在父动作的 `prepare` 或 `submit` 阶段使用稳定幂等键。应用查询可使用 CLI 的 `apps list/info`，业务界面导航可使用 `ctx.interact()`。底层 `start_app(bundle, ability_name=None)` 会查询入口，多个候选入口无法明确选择时要求显式传入 Ability。省略 `ability_name` 时使用 `EntryAbility` 默认值。
 
+底层 Python `HarmonyDevice.start_app()` 还可传入 `uri` 和 `parameters`，例如：
+
+```python
+device.start_app(
+    "com.example.demo",
+    "EntryAbility",
+    module_name="entry",
+    uri="demo://open/path?tab=home",
+    parameters={"label": "示例", "count": 1, "enabled": True, "optional": ""},
+)
+```
+
+URI 须为不超过 4096 字符的绝对 ASCII URI，中文和空格需先按 URI 规则百分号编码。参数最多 32 项，键以字母或下划线开头，只含字母、数字、下划线、点和连字符，最长 128 字符；值支持布尔值、非负 32 位整数或最多 2048 UTF-8 字节的字符串。字符串不能以 `-` 开头或包含控制字符；空字符串使用 `--psn`，不接受 `None` 或保留键 `perfCmd`。这些长度和键名约束由 Pilot 自行限定。
+
+离线 Fake 覆盖参数与转义；API 24 上一次受控真机验证中，`aa` 确认启动成功，用户确认自有测试应用收到指定 URI，详见 [兼容性记录](compatibility.md#2026-11-30-应用-uri-启动)。华为 [aa 文档](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/aa-tool/)在显式启动与隐式 URI 启动的语法中分别列出 `-a/-b` 和 `-U`，未明确保证它们的组合；其他设备版本仍需各自验证。此低层方法会启动应用，调用者应自行持有设备锁并处理操作不确定性。未收到 `aa` 成功确认时返回不可重试的 `unknown` 错误，需重新观察；它不扩展交互 CLI、MCP 或 Bridge 的参数范围。
+
 ## 不确定结果与账本维护
 
 父 `prepare` 中的子动作真正到达 reserve 提交阶段时，先递归预留父／祖先请求，再预留子请求并提交。提前预留防止子提交后整请求重放，后续父失败、取消或崩溃，以及子动作 `unknown`，均保留父请求的 `unknown`。先使用子动作原 `action_id`、`idempotency_key` 和参数执行 `ledger reconcile`，再核验父组合动作。最终需要人工结案时，按下述原流程使用 `ledger resolve`。
@@ -135,7 +151,7 @@ harmony-pilot interact wait --device harmony-01 --local-lab --selector-json '{"i
 harmony-pilot interact scroll --device harmony-01 --local-lab --selector-json '{"text":"目标条目"}' --max-swipes 8 --json
 ```
 
-还提供 `click`、`swipe`、`back`、`home`。直接交互使用最新布局哈希，滚动查找会在每次滑动前重新观测和检查。输入支持单行、最多 4096 字符，敏感屏转人工处理。
+还提供 `click`、`swipe`、`back`、`home`。直接交互使用最新布局哈希，滚动查找会在每次滑动前重新观测和检查。输入支持单行、最多 4096 字符，拒绝 NUL、换行和无法编码的孤立 Unicode 代理字符，敏感屏转人工处理。中文及特殊字符的实际落字效果仍需在相应设备上验证，详见 [兼容性指南](compatibility.md#文本输入与传输耗时的真机补验)。
 
 CLI 每次调用创建一份 `--timeout` / `--max-steps` 预算。MCP 本地探索会跨工具调用共享同一个会话预算。底层 `wait_for` / `wait_gone` 将剩余抓取时间和窗口、屏幕过滤参数向下传递，其超时为 0 时采用单次观测语义和布局抓取默认超时。临时文件清理另有最多 1 秒的收尾预算。
 

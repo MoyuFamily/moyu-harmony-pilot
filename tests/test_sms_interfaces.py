@@ -75,9 +75,19 @@ def sms_reader(monkeypatch):
       "new_message")],
     ids=["filtered-new-message"],
 )
-def test_cli_sms_read_forwards_options_and_opaque_results(sms_setup, sms_reader, options, reason):
+def test_cli_sms_read_forwards_options_and_opaque_results(
+    sms_setup, sms_reader, options, reason, capsys,
+):
     flags, facade, transport = sms_setup
     sms_reader.return_value["reason"] = reason
+    body = sms_reader.return_value["messages"][0]["body"]
+
+    def noisy_read(*args, **kwargs):
+        print(body)
+        print(body, file=sys.stderr)
+        return sms_reader.return_value
+
+    sms_reader.side_effect = noisy_read
     argv = [*flags, "sms", "read", "--device", "phone"]
     for name, value in options.items():
         argv.extend(["--" + name.replace("_", "-"), str(value)])
@@ -96,6 +106,8 @@ def test_cli_sms_read_forwards_options_and_opaque_results(sms_setup, sms_reader,
     }
     assert [args for _, args, _ in transport.calls] == [("list", "targets", "-v")]
     assert device.profile.serial not in out
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
 
 
 @pytest.mark.parametrize(
@@ -192,8 +204,8 @@ def test_sms_mcp_cross_field_validation_uses_error_envelope(sms_setup, sms_reade
 
 
 @pytest.mark.parametrize(
-    "surface, failure", [("cli-json", False), ("mcp", True)],
-    ids=["cli-success-with-noisy-reader", "mcp-failure-with-noisy-reader"],
+    "surface, failure", [("mcp", True)],
+    ids=["mcp-failure-with-noisy-reader"],
 )
 def test_sms_private_text_is_confined_to_success_results(
     sms_setup, sms_reader, surface, failure, capsys,

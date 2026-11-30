@@ -279,7 +279,10 @@ OPERATION_SCHEMAS: dict[str, Any] = {
                     **LOCAL,
                     **HASH,
                     **REF,
-                    "--text": {"type": "string", "required": True, "maxLength": 4096},
+                    "--text": {
+                        "type": "string", "required": True, "maxLength": 4096,
+                        "description": "Single line of valid Unicode; no NUL, CR, or LF.",
+                    },
                 },
                 "side_effect": "mutating",
             },

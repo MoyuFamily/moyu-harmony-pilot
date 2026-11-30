@@ -15,6 +15,7 @@ import pytest
 from moyu_harmony_pilot.hdc import (
     HDC_PATH_ENV,
     REMOTE_TMP_PREFIX,
+    CommandResult,
     ConnectionState,
     DeviceOfflineError,
     DeviceUnauthorizedError,
@@ -26,6 +27,7 @@ from moyu_harmony_pilot.hdc import (
     HdcNotFoundError,
     HdcTimeoutError,
     SubprocessHdcTransport,
+    WirelessHdcManager,
     build_safe_shell_command,
     classify_hdc_error,
     discover_hdc,
@@ -313,3 +315,81 @@ def test_hdc_client_always_passes_explicit_target_and_rejects_empty() -> None:
     with pytest.raises(HdcInvalidArgumentError):
         client.get_param(dev.serial, "bad key; rm -rf /")
     assert os.environ is not None
+
+
+def test_wireless_reconnects_offline_target_once_and_probes_health() -> None:
+    endpoint = "192.0.2.10:5555"
+    fake = FakeHdcTransport([FakeDeviceState(serial=endpoint, transport="TCP", status="Offline")])
+    original_execute = fake.execute
+
+    def execute(args, *, target=None, timeout=15.0):
+        if tuple(args) == ("tconn", endpoint):
+            fake.calls.append((target, tuple(args), timeout))
+            fake.devices[endpoint].status = "Connected"
+            return CommandResult(tuple(args), 0, "Connect OK\n", "", 1)
+        return original_execute(args, target=target, timeout=timeout)
+
+    fake.execute = execute
+    manager = WirelessHdcManager(HdcClient(transport=fake), allowed_endpoints=[endpoint])
+
+    status = manager.ensure_connected(endpoint)
+    assert status.present and status.responsive and status.api_version == 23
+    assert manager.ensure_connected(endpoint).responsive
+    connections = [call for call in fake.calls if call[1] == ("tconn", endpoint)]
+    assert len(connections) == 1 and connections[0][0] is None
+    assert [call[0] for call in fake.calls if call[1][0] == "shell"] == [endpoint, endpoint]
+
+
+def test_wireless_rejects_unapproved_endpoint_before_transport() -> None:
+    fake = FakeHdcTransport([])
+    manager = WirelessHdcManager(
+        HdcClient(transport=fake), allowed_endpoints=["192.0.2.10:5555"]
+    )
+
+    with pytest.raises(HdcInvalidArgumentError):
+        manager.ensure_connected("192.0.2.11:5555")
+    assert fake.calls == []
+
+
+def test_wireless_rejects_empty_target_list_before_reconnecting() -> None:
+    endpoint = "192.0.2.10:5555"
+    fake = Mock()
+    fake.execute.return_value = CommandResult(("list", "targets", "-v"), 0, "", "", 1)
+    manager = WirelessHdcManager(HdcClient(transport=fake), allowed_endpoints=[endpoint])
+
+    with pytest.raises(HdcCommandError, match="target list"):
+        manager.ensure_connected(endpoint)
+    assert fake.execute.call_count == 1
+    assert fake.execute.call_args.args[0] == ["list", "targets", "-v"]
+
+
+def test_wireless_tconn_timeout_propagates_without_retry_or_probe(monkeypatch) -> None:
+    monkeypatch.setattr("moyu_harmony_pilot.hdc.wireless.time", Mock(monotonic=lambda: 100.0))
+    endpoint = "192.0.2.10:5555"
+    fake = FakeHdcTransport([FakeDeviceState(serial=endpoint, transport="TCP", status="Offline")])
+    original_execute = fake.execute
+    result = CommandResult(("tconn", endpoint), -9, "", "", 7000, HdcErrorKind.TIMEOUT)
+    timeout_error = HdcTimeoutError("Synthetic connection timeout.", result=result)
+
+    def execute(args, *, target=None, timeout=15.0):
+        if tuple(args) == ("tconn", endpoint):
+            fake.calls.append((target, tuple(args), timeout))
+            fake.devices[endpoint].status = "Connected"
+            raise timeout_error
+        return original_execute(args, target=target, timeout=timeout)
+
+    fake.execute = execute
+    manager = WirelessHdcManager(HdcClient(transport=fake), allowed_endpoints=[endpoint])
+
+    with pytest.raises(HdcTimeoutError) as error:
+        manager.ensure_connected(endpoint, timeout=7.0)
+
+    assert error.value is not timeout_error
+    assert error.value.retryable is False
+    assert error.value.hint and "status(endpoint)" in error.value.hint
+    assert error.value.result is result
+    assert fake.devices[endpoint].status == "Connected"
+    assert fake.calls == [
+        (None, ("list", "targets", "-v"), 7.0),
+        (None, ("tconn", endpoint), 7.0),
+    ]

@@ -50,6 +50,12 @@ def _imported_subpackages(py_file: Path, package_root: Path = PKG_ROOT) -> set[s
 
 
 def test_strict_one_way_layer_dag() -> None:
+    for layer, allowed in ALLOWED_LAYER_IMPORTS.items():
+        if layer != "testing":
+            assert "testing" not in allowed
+    for py_file in PKG_ROOT.glob("*.py"):
+        assert "testing" not in _imported_subpackages(py_file), str(py_file)
+
     violations: list[str] = []
     for layer_dir in sorted(PKG_ROOT.iterdir()):
         if not layer_dir.is_dir() or layer_dir.name.startswith("__"):
@@ -68,15 +74,6 @@ def test_strict_one_way_layer_dag() -> None:
                 )
 
     assert not violations, "DAG layer violation(s) detected:\n" + "\n".join(violations)
-
-
-def test_production_never_imports_testing() -> None:
-    for layer, allowed in ALLOWED_LAYER_IMPORTS.items():
-        if layer != "testing":
-            assert "testing" not in allowed
-    for py_file in PKG_ROOT.rglob("*.py"):
-        if py_file.relative_to(PKG_ROOT).parts[0] != "testing":
-            assert "testing" not in _imported_subpackages(py_file), str(py_file)
 
 
 @pytest.mark.parametrize(

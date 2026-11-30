@@ -63,6 +63,16 @@ def _validate_velocity(velocity: int) -> int:
     return velocity
 
 
+def validate_input_text(text: str) -> None:
+    """Reject text that cannot safely be represented by the official CLI."""
+    if not isinstance(text, str) or len(text) > 4096:
+        raise UiInvalidInputError("Input must be a string of at most 4096 characters.")
+    if any(char in text for char in ("\x00", "\n", "\r")):
+        raise UiInvalidInputError("inputText value must not contain NUL or newline characters.")
+    if any(0xD800 <= ord(char) <= 0xDFFF for char in text):
+        raise UiInvalidInputError("inputText value must contain valid Unicode characters.")
+
+
 class UiDriver:
     """Stateless UI observation and input driver built strictly on official `uitest` CLI."""
 
@@ -476,10 +486,7 @@ class UiDriver:
 
     def input_text(self, x: int, y: int, text: str, *, timeout: float = 15.0) -> None:
         """Focus `(x, y)` and enter text via `uitest uiInput inputText`."""
-        if not isinstance(text, str) or len(text) > 4096:
-            raise UiInvalidInputError("Input must be a string of at most 4096 characters.")
-        if "\x00" in text or "\n" in text or "\r" in text:
-            raise UiInvalidInputError("inputText value must not contain NUL or newline characters.")
+        validate_input_text(text)
         self._ui_input(
             [
                 "inputText",

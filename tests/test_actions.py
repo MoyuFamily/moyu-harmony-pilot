@@ -418,6 +418,7 @@ def test_external_entry_points_filter_before_import(monkeypatch):
     monkeypatch.setattr("importlib.metadata.entry_points", lambda **kwargs: [entry])
     registry = ActionRegistry.discover(env={}, remote=True)
     entry.load.assert_not_called()
+    assert all("ocr" not in item["action_id"] for item in registry.list())
     assert {item["action_id"] for item in registry.list()} == {
         "device.ping", "device.health", "ui.inspect", "app.install", "app.uninstall", "sms.open",
         "sms.read", "files.query", "files.export", "record.start", "record.status", "record.stop",

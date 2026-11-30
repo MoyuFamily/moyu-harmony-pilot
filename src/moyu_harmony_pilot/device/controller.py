@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from moyu_harmony_pilot.device.apps import AppInfo, parse_app_info, parse_app_list, validate_bundle
 from moyu_harmony_pilot.device.diagnostics import (
@@ -14,7 +15,11 @@ from moyu_harmony_pilot.device.diagnostics import (
     read_image_dimensions,
     resize_image_max_width,
 )
-from moyu_harmony_pilot.device.errors import DeviceConfigurationError, DeviceOverheatedError
+from moyu_harmony_pilot.device.errors import (
+    DeviceConfigurationError,
+    DeviceError,
+    DeviceOverheatedError,
+)
 from moyu_harmony_pilot.device.files import (
     FileExportResult,
     MediaQueryResult,
@@ -41,6 +46,10 @@ from moyu_harmony_pilot.hdc import ConnectionState, HdcClient, HdcError
 from moyu_harmony_pilot.ui import CompactSnapshot, UiDriver, UiTree
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_WANT_PARAMETER_KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9._-]{0,127}")
+_URI_AUTHORITY_RE = re.compile(r"(?:[A-Za-z0-9._~!$&'()*+,;=:@\[\]-]|%[A-Fa-f0-9]{2})*")
+_URI_PATH_RE = re.compile(r"(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[A-Fa-f0-9]{2})*")
+_URI_QUERY_RE = re.compile(r"(?:[A-Za-z0-9._~!$&'()*+,;=:@/?-]|%[A-Fa-f0-9]{2})*")
 _VALID_IMAGE_FORMATS: dict[str, str] = {
     "jpeg": ".jpeg",
     "jpg": ".jpeg",
@@ -49,9 +58,79 @@ _VALID_IMAGE_FORMATS: dict[str, str] = {
 
 
 def _validate_identifier(value: str, *, field_name: str) -> str:
-    if not _IDENTIFIER_RE.match(value):
+    if not isinstance(value, str) or not _IDENTIFIER_RE.fullmatch(value):
         raise DeviceConfigurationError(f"Invalid {field_name}: {value!r}")
     return value
+
+
+def _validate_want_uri(uri: str | None) -> str | None:
+    if uri is None:
+        return None
+    if (
+        not isinstance(uri, str)
+        or not 1 <= len(uri) <= 4096
+        or any(not 0x21 <= ord(char) <= 0x7e for char in uri)
+    ):
+        raise DeviceConfigurationError("Want URI must be a bounded, ASCII absolute URI.")
+    try:
+        parts = urlsplit(uri)
+        hostname = parts.hostname
+        _ = parts.port  # Validate a present port, even for non-HTTP URI schemes.
+    except ValueError as exc:
+        raise DeviceConfigurationError("Invalid Want URI.") from exc
+    if (
+        not parts.scheme
+        or not (parts.netloc or parts.path)
+        or (parts.netloc and not hostname)
+        or parts.netloc.count("@") > 1
+        or (parts.scheme.lower() in {"http", "https"} and not hostname)
+        or not _URI_AUTHORITY_RE.fullmatch(parts.netloc)
+        or not _URI_PATH_RE.fullmatch(parts.path)
+        or not _URI_QUERY_RE.fullmatch(parts.query)
+        or not _URI_QUERY_RE.fullmatch(parts.fragment)
+    ):
+        raise DeviceConfigurationError("Invalid Want URI.")
+    return uri
+
+
+def _want_parameter_arguments(parameters: Mapping[str, str | int | bool] | None) -> list[str]:
+    if parameters is None:
+        return []
+    if not isinstance(parameters, Mapping) or len(parameters) > 32:
+        raise DeviceConfigurationError("Want parameters must be a mapping of at most 32 entries.")
+
+    arguments: list[str] = []
+    for key, value in parameters.items():
+        if not isinstance(key, str) or not _WANT_PARAMETER_KEY_RE.fullmatch(key):
+            raise DeviceConfigurationError("Invalid Want parameter key.")
+        # aa treats this Want key as its performance-command option on some versions.
+        if key == "perfCmd":
+            raise DeviceConfigurationError("The aa performance-command parameter is not supported.")
+        if isinstance(value, bool):
+            arguments.extend(["--pb", key, "true" if value else "false"])
+        elif type(value) is int:
+            if not 0 <= value <= 2**31 - 1:
+                raise DeviceConfigurationError(
+                    "Want integer parameters must be non-negative int32."
+                )
+            arguments.extend(["--pi", key, str(value)])
+        elif isinstance(value, str):
+            if len(value) > 2048:
+                raise DeviceConfigurationError("Invalid Want string parameter.")
+            try:
+                size = len(value.encode("utf-8"))
+            except UnicodeEncodeError as exc:
+                raise DeviceConfigurationError("Invalid Want string parameter.") from exc
+            if (
+                size > 2048
+                or value.startswith("-")
+                or any(ord(char) < 0x20 or 0x7f <= ord(char) < 0xa0 for char in value)
+            ):
+                raise DeviceConfigurationError("Invalid Want string parameter.")
+            arguments.extend(["--ps", key, value] if value else ["--psn", key])
+        else:
+            raise DeviceConfigurationError("Want parameter values must be strings, bools or ints.")
+    return arguments
 
 
 class HarmonyDevice:
@@ -240,9 +319,25 @@ class HarmonyDevice:
         *,
         timeout: float = 15.0,
         module_name: str | None = None,
+        uri: str | None = None,
+        parameters: Mapping[str, str | int | bool] | None = None,
     ) -> None:
-        """Start an application ability via official `aa start`."""
+        """Start an explicit ability via official `aa start`.
+
+        `uri` is an absolute ASCII URI of at most 4096 characters; percent-encode
+        non-ASCII characters and spaces. `parameters` accepts up to 32 entries
+        with keys matching `[A-Za-z_][A-Za-z0-9._-]{0,127}`. Values may be bool,
+        non-negative int32, or UTF-8 strings of at most 2048 bytes. Strings must
+        not begin with `-` or contain control characters; an empty string uses
+        aa's `--psn` option. The aa-reserved `perfCmd` key is not supported.
+
+        Omitting `ability_name` selects `EntryAbility`; passing None discovers
+        the entry as before. URI and parameter support is available only here,
+        without adding it to interaction, CLI, MCP, or Bridge interfaces.
+        """
         valid_bundle = _validate_identifier(bundle_name, field_name="bundle_name")
+        valid_uri = _validate_want_uri(uri)
+        parameter_arguments = _want_parameter_arguments(parameters)
         if ability_name is None:
             info = self.app_info(valid_bundle, timeout=timeout)
             if info is None or info.entry_ability is None:
@@ -253,11 +348,22 @@ class HarmonyDevice:
         argv = ["aa", "start", "-b", valid_bundle, "-a", valid_ability]
         if module_name is not None:
             argv.extend(["-m", _validate_identifier(module_name, field_name="module_name")])
-        self._hdc.shell(
+        if valid_uri is not None:
+            argv.extend(["-U", valid_uri])
+        argv.extend(parameter_arguments)
+        result = self._hdc.shell(
             self._profile.serial,
             argv,
             timeout=timeout,
         )
+        acknowledged = re.search(r"\bstart ability successfully\b", result.stdout, re.IGNORECASE)
+        failed = re.search(r"\b(?:error|failed|failure)\b", result.combined_output, re.IGNORECASE)
+        if not acknowledged or failed:
+            raise DeviceError(
+                "Application start was not confirmed. Observe before deciding whether to retry.",
+                code="unknown",
+                retryable=False,
+            )
 
     def list_apps(self, *, timeout: float = 15.0) -> list[str]:
         result = self._hdc.shell(self._profile.serial, ["bm", "dump", "-a"], timeout=timeout)

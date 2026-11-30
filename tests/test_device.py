@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 from moyu_harmony_pilot.device import (
     DeviceBusyError,
     DeviceConfigurationError,
+    DeviceError,
     DeviceLock,
     DeviceOverheatedError,
     DeviceProfile,
@@ -28,6 +30,7 @@ from moyu_harmony_pilot.device import (
     read_image_dimensions,
 )
 from moyu_harmony_pilot.hdc import (
+    CommandResult,
     ConnectionState,
     DeviceOfflineError,
     DeviceUnauthorizedError,
@@ -303,9 +306,42 @@ def test_harmony_device_health_thermal_guard_screenshot_and_controls(tmp_path: P
     device.wakeup()
     assert device.get_power().screen_state == ScreenState.ON
     device.unlock_swipe(screen_size=(1260, 2720))
-    device.start_app("com.example.demo", "EntryAbility")
+    uri = "demo://launch/path?next=$(touch%20marker)&tab=one"
+    message = "点击 '按钮' & $(touch marker)"
+    device.start_app(
+        "com.example.demo",
+        module_name="entry",
+        uri=uri,
+        parameters={"message": message, "count": 42, "enabled": False, "empty": ""},
+        timeout=7.0,
+    )
+    assert shlex.split(fake.calls[-1][1][1]) == [
+        "aa", "start", "-b", "com.example.demo", "-a", "EntryAbility", "-m", "entry",
+        "-U", uri, "--ps", "message", message, "--pi", "count", "42",
+        "--pb", "enabled", "false", "--psn", "empty",
+    ]
+    assert fake.calls[-1][2] == 7.0
     device.force_stop("com.example.demo")
     assert device.get_foreground_window().window_id == 42
 
     with pytest.raises(DeviceConfigurationError):
         device.start_app("bad; rm -rf /", "EntryAbility")
+
+
+def test_start_app_missing_acknowledgement_requires_observation(tmp_path: Path) -> None:
+    from unittest.mock import Mock
+
+    transport = Mock()
+    transport.execute.return_value = CommandResult(
+        ("shell", "aa start"), 0, "error: failed to start ability.\n", "", 1,
+    )
+    device = HarmonyDevice(
+        HdcClient(transport=transport), DeviceProfile("phone", "SYNTHETIC_WANT"),
+        state_dir=tmp_path,
+    )
+
+    with pytest.raises(DeviceError, match="Observe") as error:
+        device.start_app("com.example.demo", uri="demo://open/path")
+    assert error.value.code == "unknown"
+    assert error.value.retryable is False
+    assert transport.execute.call_count == 1

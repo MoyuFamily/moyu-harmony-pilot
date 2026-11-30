@@ -1,6 +1,6 @@
 ---
 name: harmony-pilot
-description: Inspect and operate HarmonyOS NEXT devices through the harmony-pilot CLI or its local MCP tools. Use for compact UI inspection, device diagnostics, trusted action plugins, or explicitly authorized local interaction.
+description: Inspect and operate HarmonyOS NEXT devices with harmony-pilot CLI, local MCP tools, or its Python drivers. Use for device diagnostics, compact UI inspection, trusted action plugins, wireless connection assistance, or explicitly authorized local interaction.
 ---
 
 # Harmony Pilot
@@ -20,6 +20,14 @@ harmony-pilot screenshot --device harmony-01 --out .state/screen.png --som --max
 Snapshots contain deterministic `@eN` references, `layout_hash` and `sensitive_signals`. `--som` requires the optional vision extra and returns the matching snapshot. For `layout_changed`, capture again before using the marks.
 
 Use `ocr --backend auto --max-width 1280 --json` for bounded local text recognition with an installed OCR extra. Bounds use resized-image pixels, with original dimensions and x/y scale in the result. MCP registers read-only OCR after `--enable-ocr` startup. `screenshot(inline=true)` requires `--inline-images` and stays within `--max-image-bytes` (2 MiB default). Sensitive image or OCR observations require human takeover.
+
+## Local wireless connection assistance
+
+The Python driver `moyu_harmony_pilot.hdc.WirelessHdcManager` manages explicitly allowlisted IPv4:port endpoints; it is not a CLI, MCP, or Bridge command. Check that the installed Python package provides this API before using it, since an older installation may report the same package version without the newer driver. Obtain the endpoint from the user or a private local configuration; do not scan networks, guess addresses, or commit device addresses and mappings. An allowlisted address does not prove device identity; use a trusted network and recheck the target when its endpoint changes.
+
+Construct `WirelessHdcManager(HdcClient(), allowed_endpoints=[endpoint])` with the exact approved endpoint. `status(endpoint)` reads the target state and probes online devices without initiating a connection. On an explicitly requested connection or recovery, `connect(endpoint)` attempts one connection and verifies health; `ensure_connected(endpoint)` first checks health and makes at most one connection attempt if the target is absent or offline. Only a responsive status confirms that the read-only device probe succeeded. Ask the user to resolve authorization prompts; investigate unknown states without automatically connecting. Do not enable wireless debugging or approve device prompts automatically.
+
+If connecting times out, the error is non-retryable until the connection is checked: call `status(endpoint)` before deciding what happened. Unparseable target lists are rejected instead of being treated as disconnected. Reconnecting never replays a device command: for an uncertain interaction, observe again, and for an `unknown` mutating action use the original ledger's reconciliation workflow.
 
 ## Execute actions
 
@@ -41,9 +49,17 @@ Keep interaction within the user-authorized task. MCP defaults to observation to
 
 Start with `lab_observe`, then pass its `layout_hash` with the selected reference or navigation step. Read the returned snapshot and `changed` feedback before the next step. A stale hash or uncertain step requires fresh observation. Report exhausted budgets with the last known state and remaining work.
 
+Compact snapshots normalize whitespace and can truncate text. A successful input or changed snapshot does not prove exact characters were entered; verify the full value through an unambiguous readable field or have the user confirm it. If the field cannot be uniquely rebound after input, report the result as unconfirmed instead of resubmitting it.
+
 If `sensitive_signals` or `human_required` indicates a password, verification challenge, payment confirmation or permission prompt, stop and hand the indicated step to the user. Keep screenshots, OCR results and layout text local.
 
 CLI interaction uses `interact SUBCOMMAND --local-lab` with a fresh budget per invocation. Scroll search observes internally before each swipe.
+
+For explicitly authorized local Python workflows, `HarmonyDevice.start_app()` accepts `uri=` and typed `parameters=` for an explicit ability in builds that provide those keywords. Check the installed Python API; the CLI schema does not describe Python-only arguments. Omitting `ability_name` selects `EntryAbility`; passing `None` requests entry discovery. These arguments are not exposed by the interaction CLI, MCP, or Bridge.
+
+The URI must be an absolute ASCII URI of at most 4096 characters; percent-encode spaces and non-ASCII characters. Parameters accept at most 32 entries. Keys match `[A-Za-z_][A-Za-z0-9._-]{0,127}`, except `perfCmd`; values are booleans, non-negative int32 values, or UTF-8 strings of at most 2048 bytes. Strings cannot begin with `-` or contain control characters; an empty string uses `--psn`.
+
+The caller must hold the device lock, apply thermal and sensitive-screen checks, and handle uncertainty. This low-level call does not create a ledger reservation; mutating plugins must follow the action reservation and uncertainty rules. A missing `aa` success acknowledgement raises a non-retryable `unknown` error. Observe and verify the outcome without replaying an uncertain launch. API 24 has a manually confirmed explicit URI example; verify compatibility on other device versions.
 
 For authorized package deployment, use `apps install --package <path>` with a stable idempotency key. HAP, application-internal HSP, and HarmonyOS APP archives are accepted; the existing `--hap` flag also works. A single APP is submitted intact on API 22+ devices. Earlier APIs and combined package inputs use privately expanded HAP/HSP modules. Action parameters retain the original archive path and digest. AppGallery upload signing can cover the outer APP while the device installer requires signed inner modules. URL installation recognizes `.app` and `.hsp` URL paths; for opaque download URLs, first use `apps download --out <path.app>` to select the format. An `unknown` result can be checked with `ledger reconcile` using the original action parameters. Record verified human completion with `ledger resolve --note`. `apps list` and `apps info` provide read-only bundle discovery.
 

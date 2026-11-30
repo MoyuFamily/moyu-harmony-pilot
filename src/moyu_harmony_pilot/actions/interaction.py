@@ -19,11 +19,13 @@ from moyu_harmony_pilot.device import (
 from moyu_harmony_pilot.device.apps import validate_bundle
 from moyu_harmony_pilot.ui import (
     CompactSnapshot,
+    UiInvalidInputError,
     UiNode,
     UiSelector,
     UiTree,
     diff_snapshots,
     find_first,
+    validate_input_text,
 )
 from moyu_harmony_pilot.ui.errors import UiElementNotFoundError
 from moyu_harmony_pilot.vision import PopupWatcher
@@ -139,11 +141,10 @@ class InteractionSession:
         return self._step("long_click", layout_hash=layout_hash, ref=ref)
 
     def input_text_ref(self, ref: str, text: str, *, layout_hash: str) -> dict[str, Any]:
-        if (not isinstance(text, str) or len(text) > 4096
-                or any(char in text for char in ("\x00", "\n", "\r"))):
-            raise DeviceConfigurationError(
-                "Input must be a single line of at most 4096 characters."
-            )
+        try:
+            validate_input_text(text)
+        except UiInvalidInputError as exc:
+            raise DeviceConfigurationError(str(exc)) from exc
         return self._step("input_text", layout_hash=layout_hash, ref=ref, text=text)
 
     def start_app(

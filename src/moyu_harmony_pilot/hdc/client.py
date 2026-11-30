@@ -229,13 +229,30 @@ class HdcClient:
             return raw.split(":", 1)[1].strip()
         return raw
 
-    def list_targets(self, *, timeout: float = 10.0) -> list[HdcTarget]:
-        """Enumerate targets via `hdc list targets -v` with normalized connection states."""
+    def list_targets(self, *, timeout: float = 10.0, strict: bool = False) -> list[HdcTarget]:
+        """Enumerate targets; strict mode rejects ambiguous verbose output."""
         result = _effective_result(
             self._transport.execute(["list", "targets", "-v"], target=None, timeout=timeout)
         )
         _raise_for_result(result, context="hdc list targets -v")
-        return parse_targets_output(result.stdout)
+        targets = parse_targets_output(result.stdout)
+        if strict:
+            lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+            empty = len(lines) == 1 and lines[0].lower() == "[empty]"
+            valid_states = {"connected", "online", "offline", "unauthorized", "ready", "unknown"}
+            if not empty and (
+                not lines
+                or len(targets) != len(lines)
+                or any(
+                    target.transport.upper() not in {"USB", "TCP"}
+                    or target.raw_status.lower() not in valid_states
+                    for target in targets
+                )
+            ):
+                raise HdcCommandError(
+                    "Cannot determine the hdc target list reliably.", result=result
+                )
+        return targets
 
     def shell(
         self,

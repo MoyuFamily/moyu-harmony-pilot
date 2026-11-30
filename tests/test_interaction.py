@@ -97,10 +97,23 @@ def test_directional_swipe_back_and_popup_watcher(interactive):
     assert node.id == "btn_done"
 
 
-def test_post_input_failure_is_uncertain(interactive):
-    session, state, _ = interactive
-    before = session.observe()
-    state.timeout_on_cmd_prefix = "uitest uiInput"
+def test_input_timeout_requires_reobservation_before_another_submission(interactive):
+    session, state, transport = interactive
+    state.layouts = [json.dumps({
+        "attributes": {"type": "Root", "bounds": "[0,0][400,800]"},
+        "children": [{"attributes": {
+            "type": "TextInput", "id": "test_input", "bounds": "[10,20][390,100]",
+            "enabled": "true", "visible": "true",
+        }}],
+    })]
+    snapshot = session.observe()
+    ref = next(element.ref for element in snapshot.elements if element.id == "test_input")
+    state.timeout_on_cmd_prefix = "uitest uiInput inputText"
+
     with pytest.raises(DeviceError) as error:
-        session.back(layout_hash=before.layout_hash)
+        session.input_text_ref(ref, "合成文本", layout_hash=snapshot.layout_hash)
     assert error.value.code == "unknown"
+    after_timeout = list(transport.calls)
+    with pytest.raises(DeviceConfigurationError, match="Observe"):
+        session.input_text_ref(ref, "合成文本", layout_hash=snapshot.layout_hash)
+    assert transport.calls == after_timeout

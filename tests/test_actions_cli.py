@@ -149,11 +149,18 @@ def test_plugin_init_returns_configuration_error_for_existing_destination(tmp_pa
     destination.mkdir()
     existing = destination / "README.md"
     existing.write_text("Existing community project", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    marker = outside / "keep.txt"
+    marker.write_text("original", encoding="utf-8")
+    before = destination.lstat()
     code, out, err = _run_cli(
         ["plugins", "init", str(destination), "--namespace", "team", "--json"], env={},
     )
     assert code == 2 and err == ""
     assert _parse_single_json_envelope(out)["error"]["code"] == "configuration_error"
+    assert destination.lstat() == before
+    assert marker.read_text(encoding="utf-8") == "original"
     assert existing.read_text(encoding="utf-8") == "Existing community project"
     assert sorted(path.name for path in destination.iterdir()) == ["README.md"]
 

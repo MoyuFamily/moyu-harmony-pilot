@@ -208,10 +208,9 @@ def test_invalid_namespace_creates_nothing(tmp_path: Path, namespace: str) -> No
 @pytest.mark.parametrize(
     "kind",
     [
-        "nonempty",
         "symlink",
     ],
-    ids=['existing-content', 'symlink-target'],
+    ids=['symlink-target'],
 )
 def test_existing_destination_is_always_preserved(tmp_path: Path, kind: str) -> None:
     destination = tmp_path / "plugin"

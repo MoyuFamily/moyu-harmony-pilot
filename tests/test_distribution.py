@@ -169,6 +169,13 @@ def test_sdist_and_wheel_include_required_community_deliverables(
             "deploy/launchd/org.example.harmony-pilot.plist",
         }
         assert required <= names
+        skill_name = next(
+            name for name in archive.getnames()
+            if name.endswith("/skills/harmony-pilot/SKILL.md")
+        )
+        skill = archive.extractfile(skill_name)
+        assert skill is not None
+        assert skill.read() == (root / "skills/harmony-pilot/SKILL.md").read_bytes()
         assert not any(".state/" in name or "devices.local." in name for name in names)
         assert names.isdisjoint(private_paths), sorted(names & private_paths)
         assert ".env.example" in names
@@ -193,10 +200,11 @@ def test_sdist_and_wheel_include_required_community_deliverables(
             assert private_marker not in archive.read(name), name
         assert "moyu_harmony_pilot/mcp/server.py" in names
         assert archive.read("moyu_harmony_pilot/py.typed") == b""
-        assert any(
-            name.endswith("/share/moyu-harmony-pilot/skills/harmony-pilot/SKILL.md")
-            for name in names
+        skill_name = next(
+            name for name in names
+            if name.endswith("/share/moyu-harmony-pilot/skills/harmony-pilot/SKILL.md")
         )
+        assert archive.read(skill_name) == (root / "skills/harmony-pilot/SKILL.md").read_bytes()
         for resource in (
             "pyproject.toml", ".gitignore", ".github/workflows/contract.yml",
             "requirements-test.txt",

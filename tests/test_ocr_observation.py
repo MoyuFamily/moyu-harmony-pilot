@@ -8,12 +8,12 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 
-from moyu_harmony_pilot.actions import ActionRegistry
 from moyu_harmony_pilot.actions.observation import capture_ocr
 from moyu_harmony_pilot.device import (
     DeviceProfile,
     HarmonyDevice,
     HumanRequiredError,
+    is_device_busy,
 )
 from moyu_harmony_pilot.hdc import HdcClient, HdcTimeoutError
 from moyu_harmony_pilot.ui import UiError
@@ -41,41 +41,6 @@ def observation(tmp_path: Path) -> ObservationFixture:
     return device, state, transport, engine
 
 
-@pytest.mark.parametrize(
-    "max_width, size",
-    [
-        (200, (200, 400)),
-    ],
-    ids=['resized-coordinates'],
-)
-def test_ocr_returns_bounded_json_and_exact_coordinate_scales(
-    observation: ObservationFixture, max_width: int, size: tuple[int, int],
-) -> None:
-    device, state, transport, engine = observation
-    result = capture_ocr(device, max_width=max_width, engine=engine)
-    assert result == {
-        "alias": "phone",
-        "backend": "custom",
-        "width": size[0],
-        "height": size[1],
-        "source_width": 401,
-        "source_height": 803,
-        "scale": {"x": size[0] / 401, "y": size[1] / 803},
-        "resized": max_width < 401,
-        "boxes": [
-            {"text": "Header", "bounds": [3, 1, 50, 10], "confidence": 0.8},
-            {"text": "中文按钮", "bounds": [10, 20, 40, 50], "confidence": 0.9},
-        ],
-        "truncated": False,
-    }
-    assert state.serial not in json.dumps(result, allow_nan=False)
-    with Image.open(io.BytesIO(engine.recognize.call_args.args[0])) as image:
-        assert image.size == size
-    assert list(device.diagnostics.base_dir.iterdir()) == []
-    assert not transport.all_remote_tmp_files()
-    assert not device.is_busy()
-
-
 def test_ocr_holds_lock_and_uses_owner_only_temporary_files(
     observation: ObservationFixture,
 ) -> None:
@@ -91,7 +56,9 @@ def test_ocr_holds_lock_and_uses_owner_only_temporary_files(
         return []
 
     engine.recognize.side_effect = recognize
-    assert capture_ocr(device, engine=engine)["boxes"] == []
+    result = capture_ocr(device, engine=engine)
+    assert result["boxes"] == []
+    assert result["backend"] == "custom"
     assert list(device.diagnostics.base_dir.iterdir()) == []
 
 
@@ -181,14 +148,8 @@ def test_ocr_failures_cleanup_and_release_lock(
     assert not device.is_busy()
 
 
-def test_ocr_is_absent_from_bridge_action_registry(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("importlib.metadata.entry_points", lambda **kwargs: [])
-    registry = ActionRegistry.discover(env={}, remote=True)
-    assert all("ocr" not in spec["action_id"] for spec in registry.list())
-
-
 def test_ocr_cli_normal_entrypoint_and_json_isolation(observation, tmp_path, monkeypatch):
-    _, _, transport, engine = observation
+    _, state, transport, engine = observation
 
     def backend(name):
         print("synthetic backend initialization")
@@ -203,6 +164,24 @@ def test_ocr_cli_normal_entrypoint_and_json_isolation(observation, tmp_path, mon
     assert error.strip() == "synthetic backend initialization"
     result = _parse_single_json_envelope(output)
     assert result["command"] == "ocr"
-    assert result["data"]["width"] == 200
-    assert result["data"]["boxes"][0]["text"] == "Header"
+    assert result["data"] == {
+        "alias": "default",
+        "backend": "rapidocr",
+        "width": 200,
+        "height": 400,
+        "source_width": 401,
+        "source_height": 803,
+        "scale": {"x": 200 / 401, "y": 400 / 803},
+        "resized": True,
+        "boxes": [
+            {"text": "Header", "bounds": [3, 1, 50, 10], "confidence": 0.8},
+            {"text": "中文按钮", "bounds": [10, 20, 40, 50], "confidence": 0.9},
+        ],
+        "truncated": False,
+    }
+    assert state.serial not in json.dumps(result, allow_nan=False)
+    with Image.open(io.BytesIO(engine.recognize.call_args.args[0])) as image:
+        assert image.size == (200, 400)
+    assert list((tmp_path / "state" / "diagnostics").iterdir()) == []
+    assert not is_device_busy(state.serial, tmp_path / "state" / "locks")
     assert not transport.all_remote_tmp_files()

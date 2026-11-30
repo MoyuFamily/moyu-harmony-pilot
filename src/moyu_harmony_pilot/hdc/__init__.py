@@ -31,6 +31,7 @@ from moyu_harmony_pilot.hdc.transport import (
     SubprocessHdcTransport,
     classify_hdc_error,
 )
+from moyu_harmony_pilot.hdc.wireless import WirelessHdcManager, WirelessStatus
 
 __all__ = [
     "CommandResult",
@@ -50,6 +51,8 @@ __all__ = [
     "HdcTransport",
     "REMOTE_TMP_PREFIX",
     "SubprocessHdcTransport",
+    "WirelessHdcManager",
+    "WirelessStatus",
     "build_safe_shell_command",
     "classify_hdc_error",
     "discover_hdc",
