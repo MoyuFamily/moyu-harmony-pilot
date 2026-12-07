@@ -1,8 +1,8 @@
-# Moyu Harmony Pilot（`moyu-harmony-pilot`）
+# Harmony Pilot（`harmony-pilot`）
 
 > **面向纯血鸿蒙（HarmonyOS NEXT 5 / 6+，API 12+）的轻量、无侵入 Python 自动化引擎与安全出站任务桥。**
 
-`moyu-harmony-pilot` 是一款独立、通用的纯血鸿蒙真机自动化框架。它完全基于华为官方 `hdc` 与原生 `uitest` 工具链驱动真机，**无需在手机端安装任何辅助 App 或 Agent**。通用操作由随 Pilot 分发的内部插件提供，具体业务由独立安装的外部插件维护。用户通过 CLI、MCP 或 Pull Bridge 调用，插件之间通过 `ctx.call(...)` 组合执行。
+`harmony-pilot`（GitHub 仓库 `MoyuFamily/moyu-harmony-pilot`）是一款独立、通用的纯血鸿蒙真机自动化框架。它完全基于华为官方 `hdc` 与原生 `uitest` 工具链驱动真机，**无需在手机端安装任何辅助 App 或 Agent**。默认保持只读观测，所有写入、本地交互、应用部署、文件导出、录屏和短信读取均需显式授权，敏感界面自动交还人工接管。通用操作由随 Pilot 分发的内部插件提供，具体业务由独立安装的外部插件维护。Python 导入命名空间与插件 entry point 分组保持为 `moyu_harmony_pilot` 与 `moyu_harmony_pilot.actions`。
 
 ---
 
@@ -25,6 +25,15 @@
 
 以下真机示例适用于恰好一台已授权、在线的设备，无需预先配置别名。示例只做只读观察，工具会创建并清理设备端受管临时文件；未经明确授权，不对真机执行其他写操作或有副作用点击。
 
+发布至 PyPI 后，可直接通过 `uvx` 或 `pipx` 安装运行（也可继续使用下方源码检出方式）：
+
+```bash
+uvx harmony-pilot schema --json
+pipx install harmony-pilot
+```
+
+源码开发与离线测试环境搭建：
+
 ```bash
 # 1. 创建 Python 3.11+ 虚拟环境并安装开发依赖
 uv venv --python python3.11 .venv
@@ -45,6 +54,20 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 多台设备在线或需要使用固定别名时，先在本机私下填写设备别名与实际 `hdc` 目标串号的映射：可将 `devices.example.yaml` 复制为 `devices.local.yaml`（已有配置则沿用），设为 `0600` 权限，并替换示例中的占位串号，再通过 `--device <别名>` 指定设备。该本地配置默认被 Git 忽略；不要提交真实串号、配置、截图或原始布局。
 
 官方 `hdc 3.x` 的安装方式与真机调试前置设置，请参考 [本地环境与真机准备指南](docs/device-setup.md)。
+
+### Agent Skill 与 ADE 插件接入
+
+本仓库默认以**纯 Skill + CLI** 形态提供多平台清单，未默认内置 `mcp_config.json`（本地 MCP 强依赖私有 `0600` 权限设备映射文件 `devices.local.json`，按需参考 [本地 MCP 适配层](docs/mcp.md) 启用）。仓库包含两个聚焦 Skill，且不二次打包华为官方 `hdc` 二进制文件。
+
+- **[harmony-pilot](skills/harmony-pilot/SKILL.md)** — 运行侧 Skill（环境预检、只读诊断、紧凑快照、受控交互、可信动作执行与退出码护栏），按需加载 `references/`。
+- **[harmony-pilot-plugin-dev](skills/harmony-pilot-plugin-dev/SKILL.md)** — 开发侧 Skill（`plugins init`、Action API v1、`ctx.call` 组合调用与 `moyu_harmony_pilot.testing` 离线契约测试）。
+
+仓库根目录同时提供开放 Skill 目录与主流 ADE 清单：
+
+- **开放 Skill 索引 / CLI（skills.sh / npx skills）** — `npx skills add MoyuFamily/moyu-harmony-pilot`
+- **Claude Code Plugin Marketplace** — `/plugin install harmony-pilot --marketplace MoyuFamily/moyu-harmony-pilot`（清单位于 `.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json`）
+- **Cursor Plugin Marketplace** — `.cursor-plugin/plugin.json`
+- **Google Antigravity Agent Marketplace** — `plugin.json` 与 `assets/logo.svg`
 
 ---
 
@@ -70,7 +93,7 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 - **[跨机器接入与宿主机交付](docs/remote-integration.md)** — 宿主机准备、外部插件部署、契约导出、连接探测与通用远程任务验收。
 - **[Pull Bridge 协议规范（v1.0）](docs/bridge-protocol.md)** — 服务端无关的 HTTPS 单向拉取协议（`heartbeat` / `claim` / `lease` / `complete`）。
 - **[本地 MCP 适配层](docs/mcp.md)** — 可选 MCP v2 stdio 工具、默认安全模式白名单与显式开启的本地探索模式（Local Lab）。
-- **[Harmony Pilot Agent Skill](skills/harmony-pilot/SKILL.md)** — 面向外部 AI Agent 的标准 Skill 说明（观测、受控执行、幂等约束与人工接管）。
+- **[Harmony Pilot Agent Skills](skills/harmony-pilot/SKILL.md)** — 面向外部 AI Agent 的运行侧 Skill（`harmony-pilot`）与[插件开发侧 Skill](skills/harmony-pilot-plugin-dev/SKILL.md)（`harmony-pilot-plugin-dev`）。
 
 - [兼容性矩阵](docs/compatibility.md) — 合成/真实样本来源、多显示器解析边界与待验收设备。
 - [发布检查清单](docs/release-checklist.md) — 类型/分发检查、真机验收与 Tag 发布流程。

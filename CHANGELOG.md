@@ -6,11 +6,22 @@
 
 ## [未发布]
 
+## [0.2.2] - 2026-12-07
+
+首个以 `harmony-pilot` 名称发布至 PyPI 并提供多平台 ADE 插件清单与双聚焦 Agent Skills 的正式版本，同时包含底层驱动健壮性增强与无线 `hdc` 恢复能力。
+
+### 新增与改进
+
 - 新增本地 Python 无线连接辅助 `WirelessHdcManager`，以显式 IPv4 和端口白名单管理连接、健康检查及按需单次恢复，不自动重放设备操作。
 - 扩展 `HarmonyDevice.start_app()`，支持受校验的 Want URI 与字符串、非负整数、布尔参数；未向 CLI、MCP 或 Bridge 增加远程入口。
 - 文本输入在提交前拒绝无法编码的 Unicode 代理字符；更新 `harmony-pilot` skill、使用指南和兼容性记录。
 - 无线目标列表格式不明时停止连接；连接超时先检查状态，应用启动缺少成功回执时按 `unknown` 处理。
 - 完成 API 24 无线断线恢复与 URI 启动、API 24 / 26 文本输入的人工确认，以及单设备 USB / 无线性能采样。输入控件的自动精确回读和其他设备版本仍需验证。
+- 将对外发布包名与产品展示名统一调整为 `harmony-pilot`（保留 `MoyuFamily/moyu-harmony-pilot` 作为仓库名），同步更新 wheel 数据目录前缀 `share/harmony-pilot/`、`plugins init` 脚手架（新增保留名 `harmony_pilot`）、独立插件模板、MCP 依赖提示与 `release.yml` 元数据校验。Python 导入包 `moyu_harmony_pilot` 与插件 entry point 分组 `moyu_harmony_pilot.actions` 保持兼容不变。外部插件升级至 `harmony-pilot>=0.2.2` 时，需将 `dependencies` 与 `requirements-test.txt` 中的 `moyu-harmony-pilot` 更新为 `harmony-pilot`。
+- 在 `pyproject.toml` 补充 PyPI 项目链接与平台/类型分类器，并在 `.github/workflows/release.yml` 新增由仓库变量 `ENABLE_PYPI_PUBLISH == 'true'` 门控的 PyPI OIDC Trusted Publishing 任务（`environment: pypi`）。
+- 重构 `skills/harmony-pilot/` 为渐进式披露结构（精简主 `SKILL.md`、补充环境预检与安全边界、拆出 `references/` 与 `agents/openai.yaml`），并新增面向外部插件开发侧的 `skills/harmony-pilot-plugin-dev/`，随 sdist 与 wheel 同步分发。
+- 在仓库根目录新增纯 Skill + CLI 形态的多平台 ADE 插件清单与图标（`plugin.json`、`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`.cursor-plugin/plugin.json`、`assets/logo.svg`），不默认挂载依赖私有 `devices.local.json` 的 `mcp_config.json`。
+- 独立插件模板固定测试基线升级为 `harmony-pilot==0.2.2`，`contract.yml` 默认 `PILOT_REF` 升级为 `v0.2.2`，依赖下限调整为 `harmony-pilot>=0.2.2,<0.3`（动作 `min_pilot_version` 仍保持 `"0.2.0rc1"` 兼容）。
 
 ## [0.2.1] - 2026-11-28
 

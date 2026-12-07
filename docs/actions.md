@@ -237,7 +237,7 @@ CLI 面向本机执行，Pull Bridge 与 MCP 的通用动作入口经由 `Action
 
 ### 6.1 截屏缩放与 Set-of-Mark（`--som`）
 
-安装 `moyu-harmony-pilot[vision]` 后，即可使用 Pillow 进行截屏缩放与 `@eN` 编号框标注：
+安装 `harmony-pilot[vision]` 后，即可使用 Pillow 进行截屏缩放与 `@eN` 编号框标注：
 
 ```bash
 harmony-pilot screenshot --out .state/screen.png --som --max-width 720 --json

@@ -34,7 +34,7 @@ def create_server(adapter: PilotTools) -> "MCPServer":
         from pydantic import Field
     except ImportError as exc:
         raise DeviceConfigurationError(
-            "Install moyu-harmony-pilot[mcp] to use the MCP adapter."
+            "Install harmony-pilot[mcp] to use the MCP adapter."
         ) from exc
 
     server = MCPServer(

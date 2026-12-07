@@ -1,0 +1,18 @@
+{
+  "name": "harmony-pilot",
+  "displayName": "Harmony Pilot",
+  "version": "0.2.2",
+  "description": "Default read-only HarmonyOS NEXT (5/6+, API 12+) device diagnostics, compact UI snapshots, trusted action plugins, and offline plugin development via the harmony-pilot CLI. Requires explicit authorization for mutations and hands sensitive screens to the user.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Run read-only diagnostics and inspect the connected HarmonyOS NEXT device",
+    "Capture a compact @eN UI snapshot and check device battery and thermal health",
+    "Scaffold and offline-test a new external Harmony Pilot action plugin"
+  ],
+  "author": {
+    "name": "MoyuFamily",
+    "url": "https://github.com/MoyuFamily"
+  },
+  "homepage": "https://github.com/MoyuFamily/moyu-harmony-pilot",
+  "repository": "https://github.com/MoyuFamily/moyu-harmony-pilot"
+}

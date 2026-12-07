@@ -1,13 +1,13 @@
 # 本地 MCP 适配层使用指南
 
-`moyu-harmony-pilot` 提供可选的轻量 MCP v2 stdio 适配层（`harmony-pilot-mcp`），方便本地 AI 客户端以标准 MCP 工具方式观测和操作纯血鸿蒙真机。MCP 工具提供内部插件与外部插件的调用入口，底层复用 `actions`、`device`、`ui` 与安全护栏。
+`harmony-pilot`（仓库 `MoyuFamily/moyu-harmony-pilot`）提供可选的轻量 MCP v2 stdio 适配层（`harmony-pilot-mcp`），方便本地 AI 客户端以标准 MCP 工具方式观测和操作纯血鸿蒙真机。MCP 工具提供内部插件与外部插件的调用入口，底层复用 `actions`、`device`、`ui` 与安全护栏。
 
 ## 安装与启动
 
 安装可选依赖 `[mcp]` 后，使用权限为 `0600` 的本地设备别名配置启动服务：
 
 ```bash
-python -m pip install 'moyu-harmony-pilot[mcp]'
+python -m pip install 'harmony-pilot[mcp]'
 harmony-pilot-mcp --config devices.local.json --allow-action device.health
 ```
 
@@ -84,7 +84,7 @@ harmony-pilot-mcp --config devices.local.json \
 通过独立的 `--enable-ocr` 开关注册只读 `ocr` 工具。它可以在默认安全模式使用，使用单次调用预算。后端按调用延迟加载，可选安装 `vision-macos` 或 `vision-rapidocr`，缩放复用现有 Pillow 或 macOS `sips` 实现。
 
 ```bash
-python -m pip install 'moyu-harmony-pilot[mcp,vision,vision-rapidocr]'
+python -m pip install 'harmony-pilot[mcp,vision,vision-rapidocr]'
 harmony-pilot-mcp --config devices.local.json --enable-ocr
 ```
 
@@ -175,4 +175,4 @@ harmony-pilot-mcp --config devices.local.json --local-lab --max-steps 20 --timeo
 
 ### Agent Skill 位置
 
-仓库内置了面向外部 Agent 的标准 Skill：[skills/harmony-pilot/SKILL.md](../skills/harmony-pilot/SKILL.md)。通过 wheel 安装后，该文件也会释放到 Python 安装前缀下的 `share/moyu-harmony-pilot/skills/harmony-pilot`，可直接复制到你所用 Agent 平台的 Skill 目录中。
+仓库内置了两个面向外部 Agent 的标准 Skill：[skills/harmony-pilot/SKILL.md](../skills/harmony-pilot/SKILL.md) 与 [skills/harmony-pilot-plugin-dev/SKILL.md](../skills/harmony-pilot-plugin-dev/SKILL.md)（均附带 `references/` 与 `agents/openai.yaml`）。通过 wheel 安装后，它们会释放到 Python 安装前缀下的 `share/harmony-pilot/skills/`。由于 `harmony-pilot-mcp` 强依赖本机私有 `0600` 权限的 `devices.local.json`，仓库根目录的 ADE 插件清单默认只分发纯 CLI 驱动的 Skill，不自动挂载 `mcp_config.json`。

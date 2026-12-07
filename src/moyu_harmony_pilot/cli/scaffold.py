@@ -14,7 +14,7 @@ from typing import Any
 from moyu_harmony_pilot.actions.validation import IDENTIFIER
 from moyu_harmony_pilot.device import DeviceConfigurationError
 
-_TEMPLATE_PREFIX = PurePosixPath("share/moyu-harmony-pilot/plugin-template")
+_TEMPLATE_PREFIX = PurePosixPath("share/harmony-pilot/plugin-template")
 _TEMPLATE_FILES = (
     ".github/workflows/contract.yml",
     ".gitignore",
@@ -34,7 +34,7 @@ _TEMPLATE_FILES = (
 )
 _DISTRIBUTION_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z")
 _RESERVED_MODULES = sys.stdlib_module_names | {
-    "tests", "moyu_harmony_pilot", "sitecustomize", "usercustomize",
+    "tests", "harmony_pilot", "moyu_harmony_pilot", "sitecustomize", "usercustomize",
 }
 
 
@@ -48,7 +48,7 @@ def _template_files() -> dict[str, Path]:
             return source
 
     try:
-        distribution = metadata.distribution("moyu-harmony-pilot")
+        distribution = metadata.distribution("harmony-pilot")
     except metadata.PackageNotFoundError:
         distribution = None
     if distribution is not None:

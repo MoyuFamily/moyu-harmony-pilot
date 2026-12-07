@@ -1,0 +1,37 @@
+{
+  "name": "harmony-pilot",
+  "owner": {
+    "name": "MoyuFamily",
+    "url": "https://github.com/MoyuFamily"
+  },
+  "metadata": {
+    "description": "Official distribution catalog for Harmony Pilot HarmonyOS NEXT agent skills.",
+    "version": "0.2.2"
+  },
+  "plugins": [
+    {
+      "name": "harmony-pilot",
+      "source": "./",
+      "description": "Default read-only HarmonyOS NEXT (5/6+, API 12+) device diagnostics, compact UI snapshots, trusted action plugins, and offline plugin development via the harmony-pilot CLI.",
+      "version": "0.2.2",
+      "author": {
+        "name": "MoyuFamily",
+        "url": "https://github.com/MoyuFamily"
+      },
+      "homepage": "https://github.com/MoyuFamily/moyu-harmony-pilot",
+      "repository": "https://github.com/MoyuFamily/moyu-harmony-pilot",
+      "license": "MIT",
+      "keywords": [
+        "harmonyos",
+        "harmonyos-next",
+        "hdc",
+        "uitest",
+        "mobile-testing",
+        "device-diagnostics",
+        "automation"
+      ],
+      "category": "development",
+      "strict": true
+    }
+  ]
+}

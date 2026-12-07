@@ -1,6 +1,6 @@
 # Moyu Harmony Pilot — 迭代路线图与状态跟踪
 
-> **文档状态** — 活文档（当前已发布版本 **`0.2.1`**，M0–M4 里程碑及 P0 核心能力已落地，详见 [CHANGELOG.md](../CHANGELOG.md)）<br>
+> **文档状态** — 活文档（当前已发布版本 **`0.2.2`**，M0–M4 里程碑及 P0 核心能力已落地，详见 [CHANGELOG.md](../CHANGELOG.md)）<br>
 > **目标平台**：HarmonyOS NEXT（HarmonyOS 5 / 6+，API 12+）物理设备<br>
 > **演进原则**：长期优先降低外部插件开发与维护成本，提升开发侧和运行侧 Agent 友好度，并以此作为后续变更的决策与验收依据。所有迭代同时遵守 [requirements.md](requirements.md) 与 [AGENTS.md](../AGENTS.md) 确立的官方工具链、核心零重依赖、单向分层 DAG、Fail-Closed、幂等及公开仓库边界，不引入 Android/ADB、私有业务脚本或远程任意 Shell 透传。
 

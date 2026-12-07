@@ -110,7 +110,7 @@ jobs:
               prefix = metadata_paths[0].rsplit("/", 1)[0]
               archive.getmember(f"{prefix}/src/moyu_harmony_pilot/py.typed")
           for metadata in (wheel_metadata, sdist_metadata):
-              if metadata["Name"] != "moyu-harmony-pilot" or metadata["Version"] != version:
+              if metadata["Name"] != "harmony-pilot" or metadata["Version"] != version:
                   raise SystemExit("Built distribution name/version disagrees with the tag.")
           paths = sorted(wheels + sdists)
           checksums = []
@@ -199,3 +199,31 @@ jobs:
         run: >-
           gh release edit "$RELEASE_TAG" --draft=false
           --prerelease="$PRERELEASE" --verify-tag
+
+  publish-pypi:
+    needs: [build, publish]
+    if: ${{ vars.ENABLE_PYPI_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/harmony-pilot
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: dist
+
+      - name: Verify downloaded checksums and stage distributions
+        run: |
+          (cd dist && sha256sum --strict --check SHA256SUMS)
+          mkdir -p pypi-dist
+          cp dist/*.whl dist/*.tar.gz pypi-dist/
+
+      - name: Publish to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: pypi-dist/
+          verify-metadata: true

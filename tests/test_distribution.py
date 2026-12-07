@@ -116,7 +116,8 @@ def test_sdist_and_wheel_include_required_community_deliverables(
     root = Path(__file__).resolve().parents[1]
     config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     project = config["project"]
-    prefix = "share/moyu-harmony-pilot/plugin-template"
+    assert project["name"] == "harmony-pilot"
+    prefix = "share/harmony-pilot/plugin-template"
     mapped: dict[str, str] = {}
     for destination, sources in config["tool"]["setuptools"]["data-files"].items():
         if destination == prefix or destination.startswith(prefix + "/"):
@@ -125,6 +126,26 @@ def test_sdist_and_wheel_include_required_community_deliverables(
                 assert relative not in mapped
                 mapped[relative] = source
     assert mapped == {name: f"examples/plugin-template/{name}" for name in TEMPLATE_FILES}
+    skills_prefix = "share/harmony-pilot/skills"
+    expected_skills = {
+        path.relative_to(root / "skills").as_posix()
+        for path in (root / "skills").rglob("*")
+        if path.is_file() and path.name != ".DS_Store"
+    }
+    assert {
+        "harmony-pilot/SKILL.md",
+        "harmony-pilot-plugin-dev/SKILL.md",
+    } <= expected_skills
+    mapped_skills: dict[str, str] = {}
+    for destination, sources in config["tool"]["setuptools"]["data-files"].items():
+        if destination == skills_prefix or destination.startswith(skills_prefix + "/"):
+            for source in sources:
+                relative = (
+                    (Path(destination) / Path(source).name).relative_to(skills_prefix).as_posix()
+                )
+                assert relative not in mapped_skills
+                mapped_skills[relative] = source
+    assert mapped_skills == {name: f"skills/{name}" for name in expected_skills}
     assert set(scaffold._TEMPLATE_FILES) == TEMPLATE_FILES
     assert project["dependencies"] == []
     with tarfile.open(next(artifacts.glob("*.tar.gz"))) as archive:
@@ -147,7 +168,7 @@ def test_sdist_and_wheel_include_required_community_deliverables(
             "docs/mcp.md",
             "docs/bridge-worker.md",
             "docs/remote-integration.md",
-            "skills/harmony-pilot/SKILL.md",
+            *(f"skills/{name}" for name in expected_skills),
             "examples/actions/actions.json",
             "examples/actions/ui_summary.py",
             "examples/bridge/bridge.example.json",
@@ -169,13 +190,14 @@ def test_sdist_and_wheel_include_required_community_deliverables(
             "deploy/launchd/org.example.harmony-pilot.plist",
         }
         assert required <= names
-        skill_name = next(
-            name for name in archive.getnames()
-            if name.endswith("/skills/harmony-pilot/SKILL.md")
-        )
-        skill = archive.extractfile(skill_name)
-        assert skill is not None
-        assert skill.read() == (root / "skills/harmony-pilot/SKILL.md").read_bytes()
+        for relative in sorted(expected_skills):
+            skill_name = next(
+                name for name in archive.getnames()
+                if name.endswith(f"/skills/{relative}")
+            )
+            skill = archive.extractfile(skill_name)
+            assert skill is not None
+            assert skill.read() == (root / "skills" / relative).read_bytes()
         assert not any(".state/" in name or "devices.local." in name for name in names)
         assert names.isdisjoint(private_paths), sorted(names & private_paths)
         assert ".env.example" in names
@@ -200,18 +222,19 @@ def test_sdist_and_wheel_include_required_community_deliverables(
             assert private_marker not in archive.read(name), name
         assert "moyu_harmony_pilot/mcp/server.py" in names
         assert archive.read("moyu_harmony_pilot/py.typed") == b""
-        skill_name = next(
-            name for name in names
-            if name.endswith("/share/moyu-harmony-pilot/skills/harmony-pilot/SKILL.md")
-        )
-        assert archive.read(skill_name) == (root / "skills/harmony-pilot/SKILL.md").read_bytes()
+        for relative in sorted(expected_skills):
+            skill_name = next(
+                name for name in names
+                if name.endswith(f"/share/harmony-pilot/skills/{relative}")
+            )
+            assert archive.read(skill_name) == (root / "skills" / relative).read_bytes()
         for resource in (
             "pyproject.toml", ".gitignore", ".github/workflows/contract.yml",
             "requirements-test.txt",
             "src/harmony_pilot_example/toggle.py", "tests/test_mutating_contract.py",
         ):
             assert any(
-                name.endswith("/share/moyu-harmony-pilot/plugin-template/" + resource)
+                name.endswith("/share/harmony-pilot/plugin-template/" + resource)
                 for name in names
             ), resource
         metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))

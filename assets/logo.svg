@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Harmony Pilot logo">
+  <defs>
+    <linearGradient id="hp-bg" x1="28" y1="24" x2="228" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="hp-accent" x1="56" y1="48" x2="200" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="26" y="26" width="204" height="204" rx="48" fill="url(#hp-bg)" stroke="url(#hp-accent)" stroke-width="6"/>
+  <circle cx="128" cy="128" r="64" fill="none" stroke="url(#hp-accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="302 100"/>
+  <path d="M128 74 L170 166 L128 144 L86 166 Z" fill="#F8FAFC"/>
+  <circle cx="173" cy="83" r="10" fill="#38BDF8"/>
+</svg>

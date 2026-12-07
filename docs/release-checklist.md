@@ -1,6 +1,13 @@
 # 发布检查清单
 
-当前版本为 `0.2.1`。发布版本的源码、分发包与 CI 绑定同一提交，设备验收记录保留实际测试提交及适用变更范围。维护者完成验收并决定发布版本后，推送对应 `v<版本>` 标签触发 GitHub Release 工作流。
+当前版本为 `0.2.2`。发布版本的源码、分发包与 CI 绑定同一提交，设备验收记录保留实际测试提交及适用变更范围。维护者完成验收并决定发布版本后，推送对应 `v<版本>` 标签触发 GitHub Release 与 PyPI 工作流。
+
+## 0.2.2 验收记录（2026-12-07）
+
+- [x] 包名统一为 `harmony-pilot`（保留 `moyu_harmony_pilot` 导入命名空间与 `moyu_harmony_pilot.actions` entry-point 兼容），新增多平台 ADE 插件清单、双聚焦 Skill（`harmony-pilot` / `harmony-pilot-plugin-dev`）与 PyPI OIDC Trusted Publishing 流水线。
+- [x] 离线分发与脚手架测试（`tests/test_scaffold.py`、`tests/test_distribution.py`）、修改文件静态检查与插件清单校验（`claude plugin validate --strict`、`agy plugin validate`）通过。
+- 发布提交的全量离线测试、macOS / Linux × Python 3.11 / 3.12 矩阵、正式版本元数据、GitHub Release 与 PyPI OIDC 发布以对应 CI 与 Release 工作流运行结果为准。
+- 版本变更与外部插件迁移说明见 [0.2.2 更新记录](../CHANGELOG.md#022---2026-12-07)。
 
 ## 0.2.1 验收记录（2026-11-28）
 
@@ -121,9 +128,15 @@ harmony-pilot screenshot --device acceptance-device --out .state/acceptance.jpeg
 
 构建任务使用只读仓库权限。发布任务获得 `contents: write`，下载本次运行的构建产物并复验校验和。它创建或续传草稿，核对远端附件集合精确匹配本次构建文件，再下载已上传附件校验，最后发布草稿。`--verify-tag` 要求远端标签已存在。已发布版本的重跑执行附件一致性检查，出现差异时失败并保留现场。
 
-- [ ] 发布前确认标签精确等于 `v` 加版本字符串。当前正式版本 `0.2.1` 对应 `v0.2.1`。
+`publish-pypi` 任务在 GitHub Release 成功后按仓库变量 `ENABLE_PYPI_PUBLISH == 'true'` 触发，通过 OIDC Trusted Publishing（`environment: pypi`、`id-token: write` 与 `pypa/gh-action-pypi-publish@release/v1`）上传同一份经校验和复验的 wheel 与 sdist 至 PyPI 项目 `harmony-pilot`。
+
+- [x] 首次发布 `harmony-pilot` 到 PyPI 前，已将版本号从历史 `0.2.1`（该 tag 以 `moyu-harmony-pilot` 打包）统一提升至 `0.2.2`，同步更新 `pyproject.toml`、`src/moyu_harmony_pilot/__init__.py`、`plugin.json`、`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`.cursor-plugin/plugin.json`、`skills/*/SKILL.md`、`examples/plugin-template/requirements-test.txt`、`examples/plugin-template/.github/workflows/contract.yml` 默认 `PILOT_REF` 与 `examples/plugin-template/pyproject.toml` 依赖下限。
+- [x] 在 PyPI 为 `harmony-pilot` 配置 Pending/Trusted Publisher（Owner `MoyuFamily`、Repository `moyu-harmony-pilot`、Workflow `release.yml`、Environment `pypi`），在 GitHub 仓库创建 `pypi` 环境并设置仓库变量 `ENABLE_PYPI_PUBLISH=true`。
+- [ ] 发布前确认标签精确等于 `v` 加版本字符串。当前正式版本 `0.2.2` 对应 `v0.2.2`。
 - [ ] 检查候选提交四组合 CI、协议审查和适用设备验收记录。未完成的设备组合继续标为待验收。
+- [ ] 本地校验 Skill 与插件清单：`agy plugin validate .`（仓库根目录保留开发者文档 `AGENTS.md`，直接运行 `--strict` 会产生 1 条该文件未放入 `rules/` 的告警；独立打包提审时剔除仓库根 `AGENTS.md` 后再跑 `--strict`）、`claude plugin validate --strict --profile directory .`、`claude plugin validate --strict .claude-plugin/plugin.json` 与 `claude plugin validate --strict .claude-plugin/marketplace.json`。
 - [ ] 发布后下载 wheel、sdist 与 `SHA256SUMS`，在下载目录复验哈希，并核对 Release 的预发布标记、版本、提交与记录。
+- [ ] PyPI 上线后验证 `uvx harmony-pilot schema --json` 与 `npx skills add MoyuFamily/moyu-harmony-pilot` 可用，再按需提交 Cursor / Claude Code / Antigravity / ClawHub 市场审核。
 - [ ] 上传中断留下的草稿可重跑发布任务续传。完整重跑可能因构建时间或依赖版本产生不同字节，已发布附件存在差异时应调查原产物及构建记录。
 
 ```bash

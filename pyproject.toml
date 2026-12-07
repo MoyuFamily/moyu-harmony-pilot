@@ -3,23 +3,34 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "moyu-harmony-pilot"
-version = "0.2.1"
+name = "harmony-pilot"
+version = "0.2.2"
 description = "Production-grade, non-intrusive HarmonyOS NEXT (5/6+) Python automation engine and secure pull-based task bridge."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "MoyuFamily" }]
-keywords = ["harmonyos", "harmonyos-next", "hdc", "uitest", "automation"]
+keywords = ["harmonyos", "harmonyos-next", "hdc", "uitest", "automation", "agent-skills", "mcp"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/MoyuFamily/moyu-harmony-pilot"
+Repository = "https://github.com/MoyuFamily/moyu-harmony-pilot"
+Documentation = "https://github.com/MoyuFamily/moyu-harmony-pilot#readme"
+Changelog = "https://github.com/MoyuFamily/moyu-harmony-pilot/blob/main/CHANGELOG.md"
+Issues = "https://github.com/MoyuFamily/moyu-harmony-pilot/issues"
 
 [project.optional-dependencies]
 mcp = ["mcp>=2,<3"]
@@ -56,8 +67,29 @@ namespaces = false
 moyu_harmony_pilot = ["py.typed"]
 
 [tool.setuptools.data-files]
-"share/moyu-harmony-pilot/skills/harmony-pilot" = ["skills/harmony-pilot/SKILL.md"]
-"share/moyu-harmony-pilot/plugin-template" = [
+"share/harmony-pilot/skills/harmony-pilot" = [
+    "skills/harmony-pilot/SKILL.md",
+]
+"share/harmony-pilot/skills/harmony-pilot/agents" = [
+    "skills/harmony-pilot/agents/openai.yaml",
+]
+"share/harmony-pilot/skills/harmony-pilot/references" = [
+    "skills/harmony-pilot/references/apps-and-ledger.md",
+    "skills/harmony-pilot/references/mcp-setup.md",
+    "skills/harmony-pilot/references/observation-and-media.md",
+    "skills/harmony-pilot/references/python-drivers.md",
+]
+"share/harmony-pilot/skills/harmony-pilot-plugin-dev" = [
+    "skills/harmony-pilot-plugin-dev/SKILL.md",
+]
+"share/harmony-pilot/skills/harmony-pilot-plugin-dev/agents" = [
+    "skills/harmony-pilot-plugin-dev/agents/openai.yaml",
+]
+"share/harmony-pilot/skills/harmony-pilot-plugin-dev/references" = [
+    "skills/harmony-pilot-plugin-dev/references/composition-and-idempotency.md",
+    "skills/harmony-pilot-plugin-dev/references/offline-testing.md",
+]
+"share/harmony-pilot/plugin-template" = [
     "examples/plugin-template/.gitignore",
     "examples/plugin-template/LICENSE",
     "examples/plugin-template/MANIFEST.in",
@@ -65,15 +97,15 @@ moyu_harmony_pilot = ["py.typed"]
     "examples/plugin-template/pyproject.toml",
     "examples/plugin-template/requirements-test.txt",
 ]
-"share/moyu-harmony-pilot/plugin-template/.github/workflows" = [
+"share/harmony-pilot/plugin-template/.github/workflows" = [
     "examples/plugin-template/.github/workflows/contract.yml",
 ]
-"share/moyu-harmony-pilot/plugin-template/src/harmony_pilot_example" = [
+"share/harmony-pilot/plugin-template/src/harmony_pilot_example" = [
     "examples/plugin-template/src/harmony_pilot_example/__init__.py",
     "examples/plugin-template/src/harmony_pilot_example/battery.py",
     "examples/plugin-template/src/harmony_pilot_example/toggle.py",
 ]
-"share/moyu-harmony-pilot/plugin-template/tests" = [
+"share/harmony-pilot/plugin-template/tests" = [
     "examples/plugin-template/tests/__init__.py",
     "examples/plugin-template/tests/__main__.py",
     "examples/plugin-template/tests/support.py",

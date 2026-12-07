@@ -45,7 +45,7 @@ TEMPLATE_FILES = {
 @pytest.fixture(autouse=True)
 def use_checkout_template(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing_distribution(name: str) -> metadata.Distribution:
-        assert name == "moyu-harmony-pilot"
+        assert name == "harmony-pilot"
         raise metadata.PackageNotFoundError(name)
 
     monkeypatch.setattr(metadata, "distribution", missing_distribution)
@@ -62,13 +62,13 @@ def installed_template(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[Path, Path]:
     site_packages = tmp_path / "site-packages"
-    dist_info = site_packages / "moyu_harmony_pilot-0.2.0.dev0.dist-info"
+    dist_info = site_packages / "harmony_pilot-0.2.0.dev0.dist-info"
     dist_info.mkdir(parents=True)
     (dist_info / "METADATA").write_text(
-        "Name: moyu-harmony-pilot\nVersion: 0.2.0.dev0\n", encoding="utf-8",
+        "Name: harmony-pilot\nVersion: 0.2.0.dev0\n", encoding="utf-8",
     )
     # RECORD can locate a user/target installation outside the Python prefix.
-    template = tmp_path / "custom data prefix" / "share/moyu-harmony-pilot/plugin-template"
+    template = tmp_path / "custom data prefix" / "share/harmony-pilot/plugin-template"
     copy_template(template)
     record = dist_info / "RECORD"
     with record.open("w", encoding="utf-8", newline="") as stream:
@@ -166,9 +166,10 @@ def test_relative_nested_destination_with_spaces_and_explicit_package(tmp_path: 
     [
         "private\nsecret",
         "class",
+        "harmony-pilot",
         "moyu-harmony-pilot",
     ],
-    ids=['private-newline', 'python-keyword', 'core-package-shadow'],
+    ids=['private-newline', 'python-keyword', 'published-package-shadow', 'core-package-shadow'],
 )
 def test_invalid_names_are_redacted_and_create_nothing(
     tmp_path: Path, package_name: str, capsys: pytest.CaptureFixture[str],

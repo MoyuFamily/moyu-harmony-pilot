@@ -1,6 +1,6 @@
 # 本地环境与纯血鸿蒙真机准备指南
 
-> 本文档记录 `moyu-harmony-pilot` 宿主机（macOS Apple Silicon / Linux）环境搭建、官方 `hdc` 安装、纯血鸿蒙（HarmonyOS 5 / 6+，API 12+）真机前置设置，以及端到端只读验证与常见连接排障方法。
+> 本文档记录 Harmony Pilot（`harmony-pilot`，仓库 `MoyuFamily/moyu-harmony-pilot`）宿主机（macOS Apple Silicon / Linux）环境搭建、官方 `hdc` 安装、纯血鸿蒙（HarmonyOS 5 / 6+，API 12+）真机前置设置，以及端到端只读验证与常见连接排障方法。
 
 ---
 
