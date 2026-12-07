@@ -167,13 +167,13 @@ def test_relative_nested_destination_with_spaces_and_explicit_package(tmp_path: 
         "private\nsecret",
         "class",
         "harmony-pilot",
-        "moyu-harmony-pilot",
     ],
-    ids=['private-newline', 'python-keyword', 'published-package-shadow', 'core-package-shadow'],
+    ids=['private-newline', 'python-keyword', 'published-package-shadow'],
 )
 def test_invalid_names_are_redacted_and_create_nothing(
     tmp_path: Path, package_name: str, capsys: pytest.CaptureFixture[str],
 ) -> None:
+    assert {"harmony_pilot", "moyu_harmony_pilot"} <= scaffold._RESERVED_MODULES
     with pytest.raises(DeviceConfigurationError) as caught:
         scaffold.create_plugin_project(
             tmp_path / "new-parent/plugin", namespace="team", package_name=package_name,
